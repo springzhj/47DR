@@ -25,14 +25,11 @@
 extern volatile uint32_t *axi_lite_base;
 
 // 定义端口和缓冲区大小
-#define PORT 7
 #define BUFFER_SIZE 1024
 
 // 全局变量
 volatile int running = 1;
-volatile int network_ready = 0;
 char send_buffer[BUFFER_SIZE];
-int server_fd = -1;
 unsigned int monitor_count = 0;
 
 // 信号处理函数，用于优雅退出
@@ -41,62 +38,10 @@ void signal_handler(int sig) {
     running = 0;
 }
 
-// 清理资源函数
-void cleanup_resources(int socket_fd) {
-    if (socket_fd >= 0) {
-        close(socket_fd);
-        printf("Socket %d closed\n", socket_fd);
-    }
-}
-
-// 网络处理线程
-void *network_thread(void *arg) {
-    printf("Network thread started\n");
-    network_ready = 1;
-
-    fd_set readfds;
-    struct timeval tv;
-
-    while (running) {
-        if (server_fd < 0) {
-            usleep(10000);
-            continue;
-        }
-
-        FD_ZERO(&readfds);
-        FD_SET(server_fd, &readfds);
-        tv.tv_sec = 0;
-        tv.tv_usec = 100000;
-
-        int select_result = select(server_fd + 1, &readfds, NULL, NULL, &tv);
-        if (select_result > 0 && FD_ISSET(server_fd, &readfds)) {
-            struct sockaddr_in address;
-            int addrlen = sizeof(address);
-            int new_socket = accept(server_fd, (struct sockaddr*)&address, (socklen_t*)&addrlen);
-
-            if (new_socket >= 0) {
-                printf("Client connected: %s:%d\n", inet_ntoa(address.sin_addr), ntohs(address.sin_port));
-
-                // 持续读取命令直到客户端断开
-                while (1) {
-                    char buffer[BUFFER_SIZE] = {0};
-                    int valread = read(new_socket, buffer, BUFFER_SIZE);
-                    if (valread <= 0) {
-                        // 客户端断开连接
-                        break;
-                    }
-                    printf("Received %d bytes from client\n", valread);
-                    process_command(new_socket, buffer, valread);
-                }
-
-                printf("Client disconnected: %s:%d\n", inet_ntoa(address.sin_addr), ntohs(address.sin_port));
-                close(new_socket);
-            }
-        }
-    }
-
-    printf("Network thread exiting\n");
-    return NULL;
+// 网络数据回调函数
+void network_data_callback(int client_idx, const char *buffer, int len) {
+    // 处理接收到的命令
+    process_command(client_idx, buffer, len);
 }
 
 // 打印应用程序头信息
@@ -131,46 +76,26 @@ int main() {
         printf("SysMon initialization successful\n");
     }
     
-    if ((server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0) {
-        perror("socket creation failed");
+    // 初始化网络服务
+    if (network_init() < 0) {
+        perror("network_init failed");
         hw_close();
         return EXIT_FAILURE;
     }
-    
-    if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT, &opt, sizeof(opt))) {
-        perror("setsockopt failed");
-        cleanup_resources(server_fd);
-        server_fd = -1;
-        hw_close();
-        return EXIT_FAILURE;
-    }
-    
-    memset(&address, 0, sizeof(address));
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = INADDR_ANY;
-    address.sin_port = htons(PORT);
-    
-    if (bind(server_fd, SOCKADDR_CAST(&address), sizeof(address)) < 0) {
-        perror("bind failed");
-        cleanup_resources(server_fd);
-        server_fd = -1;
-        hw_close();
-        return EXIT_FAILURE;
-    }
-    
-    if (listen(server_fd, 3) < 0) {
-        perror("listen failed");
-        cleanup_resources(server_fd);
-        server_fd = -1;
-        hw_close();
-        return EXIT_FAILURE;
-    }
-    
-    printf("TCP Server listening on port %d...\n", PORT);
-    printf("Press Ctrl+C to stop the server\n");
+    printf("Network module initialized\n");
 
-    pthread_t network_tid;
-    pthread_create(&network_tid, NULL, network_thread, NULL);
+    // 设置网络数据回调函数
+    set_network_data_callback(network_data_callback);
+
+    // 启动TCP服务器
+    if (start_tcp_server() < 0) {
+        perror("start_tcp_server failed");
+        network_close();
+        hw_close();
+        return EXIT_FAILURE;
+    }
+    printf("TCP server started on port 7\n");
+    printf("Press Ctrl+C to stop the server\n");
 
     init_47DR_PLL();
 
@@ -179,6 +104,9 @@ int main() {
     int sleep_cnt = 0;
 
     while (running) {
+        // 处理网络连接事件
+        handle_network_connections(1); // 1ms超时
+        
         if(sleep_cnt >= 2000)
         {
             sleep_cnt = 0;
@@ -191,11 +119,9 @@ int main() {
         }
     }
 
-    pthread_cancel(network_tid);
-    pthread_join(network_tid, NULL);
-
     printf("Exiting main loop, cleaning up...\n");
-    cleanup_resources(server_fd);
+    // 关闭网络服务
+    network_close();
     hw_close();
 
     printf("Application terminated successfully\n");

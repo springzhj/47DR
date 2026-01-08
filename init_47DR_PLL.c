@@ -1285,13 +1285,17 @@ int init_47DR_PLL(void)
         cnt++;
         if(cnt == 4000) {
             printf("%s", send_buffer);
+            // 发送给第一个客户端
             network_send(0, send_buffer, strlen(send_buffer));
             cnt = 0;
         }
+        // 处理网络事件以避免阻塞
+        handle_network_connections(0);
         usleep(1000); // 休眠1毫秒
     }
     sprintf(send_buffer, "Ethernet is being Configured......\n");
     printf("Ethernet is being Configured......\n");
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     
     // 3. I2C设备初始化 - PCA9535
@@ -1373,17 +1377,20 @@ void state_loop(char *buffer, size_t buffer_size) {
     // 打印分隔线
     sprintf(send_buffer, "\r\n===================================");
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     
     // 显示QSFP1发送速率
     bps = (double)bps_1 / 1024.0 / 1024.0 / 1024.0; // 使用double提高精度
 	sprintf(send_buffer, "\r\nQSFP 1 tx rate: %0d.%03d GByte/s.",(int)(bps), SysMonPsuFractionToInt(bps));
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
 
 	bps = (double)bps_2/1024.0 / 1024.0 / 1024.0;
 	sprintf(send_buffer, "\r\nQSFP 2 tx rate: %0d.%03d GByte/s.",(int)(bps), SysMonPsuFractionToInt(bps));
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
         
     // 读取并显示温度
@@ -1391,6 +1398,7 @@ void state_loop(char *buffer, size_t buffer_size) {
     TempData = XSysMonPsu_RawToTemperature_OnChip(TempRawData);
     sprintf(send_buffer, "\r\nTemperature   : %0d.%03d Centigrades.",(int)(TempData), SysMonPsuFractionToInt(TempData));
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     
     // 读取并显示VCCINT电压
@@ -1398,6 +1406,7 @@ void state_loop(char *buffer, size_t buffer_size) {
     VccIntData = XSysMonPsu_RawToVoltage(VccIntRawData);
     sprintf(send_buffer, "\r\nVCCINT        : %0d.%03d Volts.",(int)(VccIntData), SysMonPsuFractionToInt(VccIntData));
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     
     // 读取并显示VCCAUX电压，添加有效性检查
@@ -1405,10 +1414,12 @@ void state_loop(char *buffer, size_t buffer_size) {
     VccAuxData = XSysMonPsu_RawToVoltage(VccAuxRawData);
     sprintf(send_buffer, "\r\nVCCAUX        : %0d.%03d Volts.\r\n",(int)(VccAuxData), SysMonPsuFractionToInt(VccAuxData));
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     // 打印结束分隔线
 	sprintf(send_buffer, "\r\n===================================");
     printf("%s", send_buffer);
+    // 发送给第一个客户端
     network_send(0, send_buffer, strlen(send_buffer));
     int cnt = 0;
     // 处理配置完成状态
@@ -1418,9 +1429,12 @@ void state_loop(char *buffer, size_t buffer_size) {
 		if(cnt == 4000)
 		{
             printf("%s", send_buffer);
+            // 发送给第一个客户端
             network_send(0, send_buffer, strlen(send_buffer));
 			cnt=0;
 		}
+        // 处理网络事件以避免阻塞
+        handle_network_connections(0);
 		usleep(1000);
     	ConfigureDone = 0;
 		set_done_flag = 1;

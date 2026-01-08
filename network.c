@@ -53,9 +53,24 @@ void set_network_data_callback(network_callback_t callback) {
  * @return 成功返回0，失败返回-1
  */
 int network_init(void) {
+    // 首先关闭可能存在的网络资源
+    if (server_socket != -1) {
+        close(server_socket);
+        server_socket = -1;
+    }
+    
+    // 关闭epoll文件描述符
+    if (epoll_fd != -1) {
+        close(epoll_fd);
+        epoll_fd = -1;
+    }
+    
     // 初始化客户端套接字数组
     for (int i = 0; i < MAX_CONNECTIONS; i++) {
-        client_sockets[i] = -1;
+        if (client_sockets[i] != -1) {
+            close(client_sockets[i]);
+            client_sockets[i] = -1;
+        }
     }
     client_count = 0;
     
@@ -97,6 +112,30 @@ int start_tcp_server(void) {
     if (setsockopt(server_socket, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt)) == -1) {
         perror("setsockopt SO_REUSEPORT failed (may not be supported on this system)");
         // 继续执行，SO_REUSEPORT不是所有系统都支持
+    }
+    // 设置发送缓冲区大小
+    int sendbuf = 16384;
+    if (setsockopt(server_socket, SOL_SOCKET, SO_SNDBUF, &sendbuf, sizeof(sendbuf)) == -1) {
+        perror("setsockopt SO_SNDBUF failed");
+    }
+    // 设置接收缓冲区大小
+    int recvbuf = 16384;
+    if (setsockopt(server_socket, SOL_SOCKET, SO_RCVBUF, &recvbuf, sizeof(recvbuf)) == -1) {
+        perror("setsockopt SO_RCVBUF failed");
+    }
+    // 设置发送超时
+    struct timeval tv_send;
+    tv_send.tv_sec = 5;
+    tv_send.tv_usec = 0;
+    if (setsockopt(server_socket, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv_send, sizeof(tv_send)) == -1) {
+        perror("setsockopt SO_SNDTIMEO failed");
+    }
+    // 设置接收超时
+    struct timeval tv_recv;
+    tv_recv.tv_sec = 5;
+    tv_recv.tv_usec = 0;
+    if (setsockopt(server_socket, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv_recv, sizeof(tv_recv)) == -1) {
+        perror("setsockopt SO_RCVTIMEO failed");
     }
     
     // 设置为非阻塞模式
@@ -358,6 +397,7 @@ void network_close(void) {
         if (epoll_fd != -1) {
             epoll_ctl(epoll_fd, EPOLL_CTL_DEL, server_socket, NULL);
         }
+        shutdown(server_socket, SHUT_RDWR);
         close(server_socket);
         server_socket = -1;
         printf("TCP server closed\n");
@@ -370,7 +410,7 @@ void network_close(void) {
     }
     
     // 添加一个小延迟，让操作系统有时间清理资源
-    usleep(100000); // 100ms
+    usleep(200000); // 200ms
     
     printf("Network module closed\n");
 }
