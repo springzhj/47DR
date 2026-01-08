@@ -2,8 +2,11 @@
 #include <string.h>
 #include <stdint.h>
 #include <sys/socket.h>
+#include <unistd.h>
 #include "control.h"
 #include "hw_access.h"
+#include "config.h"
+#include "network.h"
 
 extern char ConfigureDone;
 extern uint8_t set;
@@ -31,19 +34,36 @@ void process_command(int client_sock, const char *buffer, int len) {
         unsigned char cmd_type = cmd[1];
         printf("Processing frame command: 0x%02X\n", cmd_type);
         
-        switch (cmd_type) {
-             case ETHERNET_SET_DONE :
+		switch (*(cmd+1)){
+		    case ETHERNET_SET_DONE :
 				set = 1;
-				printf("Ethernet configuration completed.\r\n");
-				sprintf(echo_buffer, "Ethernet configuration completed.\r\n");
-				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
 				break;
 		    case RESET :
-		    	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR+0xF000*4,0);
+		    	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0xF001 * 4, 0);
+		    	//hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR+0xF000*4,0);
 		    	set = 0;
 		    	printf("Reconfigure Ethernet Parameters...\r\n");
 				sprintf(echo_buffer, "Reconfigure Ethernet Parameters...\r\n");
 				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+				return;
+		    case REBOOT :
+		    	printf("Executing reboot script: /home/xilinx/load_fpga.sh\r\n");
+				sprintf(echo_buffer, "Executing reboot script...\r\n");
+				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+				// 关闭网络服务
+				network_close();
+				// 执行FPGA重新加载脚本
+				system("/home/xilinx/load_fpga.sh");
+				// 重新初始化网络服务
+				network_init();
+				start_tcp_server();
+				printf("Network service restarted after FPGA reload\r\n");
+				return;
+		    case RELOAD :
+				printf("Reloading saved configuration...\r\n");
+				sprintf(echo_buffer, "Reloading saved configuration...\r\n");
+				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+				load_and_apply_config();
 				return;
 		    case COUNT_MAX :
 		    	uint16_t count = (*(cmd+2) << 8) | *(cmd+3);
@@ -52,12 +72,14 @@ void process_command(int client_sock, const char *buffer, int len) {
 		    		printf("The number must be a multiple of 8.\r\n");
 					sprintf(echo_buffer, "The number must be a multiple of 8.\r\n");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 		    	}
 		    	else if(count < 56)
 		    	{
 		    		printf("The number must be greater than 55.\r\n");
 					sprintf(echo_buffer, "The number must be greater than 55.\r\n");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 		    	}
 		    	else
 		    	{
@@ -65,8 +87,8 @@ void process_command(int client_sock, const char *buffer, int len) {
 		    		printf("Set the number of sampling points to %d.\r\n", count);
 					sprintf(echo_buffer, "Set the number of sampling points to %d.\r\n", count);
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 		    	}
-				break;
 			case WORK :
 				if(*(cmd+2) == 0x11)
 				{
@@ -108,25 +130,41 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf(echo_buffer);
 				}
 				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0xF001 * 4, n_qsfp);
-				break;
+				return;
 			case STOP :
 				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0xF001 * 4, 0);
 				printf("\r\nData has stopped sending!");
 				sprintf(echo_buffer, "\r\nData has stopped sending!\r\n");
 				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
-				break;
+				return;
+			case ARP_MAC_ON :
+				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);
+				printf("\r\nARP MAC is being used!");
+				sprintf(echo_buffer, "\r\nARP MAC is being used!\r\n");
+				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+				save_arp_mac_config(ARP_MAC_ON);
+				return;
+			case ARP_MAC_OFF :
+				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 1);
+				printf("\r\nARP MAC is not being used!");
+				sprintf(echo_buffer, "\r\nARP MAC is not being used!\r\n");
+				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+				save_arp_mac_config(ARP_MAC_OFF);
+				return;
 			case CONTROL_BIT :
 				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0xF002 * 4, *(cmd+2));
 				printf("\r\nData has been scaled down by a factor of %d!", (0x0002 << *(cmd+2)));
 				sprintf(echo_buffer, "\r\nData has been scaled down by a factor of %d!\r\n", (0x0002 << *(cmd+2)));
 				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
-				break;
+				return;
+			// 组0 (ch1)
 			case ETHERNET_LOCAL_IP_0 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -135,8 +173,9 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 1 local IP:   %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 1 local IP:   %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_IP_0, cmd+2, 4);
+					return;
 				}
-				break;
 
 			case ETHERNET_LOCAL_PORT_0 :
 				if(ConfigureDone)
@@ -144,6 +183,7 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -152,14 +192,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 1 local PORT: %04d\r\n", SendBuffer_16);
 					sprintf(echo_buffer, "QSFP 1 local PORT: %04d\r\n", SendBuffer_16);
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_PORT_0, cmd+2, 2);
+					return;
 				}
-				break;
 			case ETHERNET_LOCAL_MAC_0 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -170,14 +212,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 1 local MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
 					sprintf(echo_buffer, "QSFP 1 local MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_MAC_0, cmd+2, 6);
+					return;
 				}
-				break;
 			case ETHERNET_DEST_IP_0 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -186,14 +230,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 1 dest IP:    %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 1 dest IP:    %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_IP_0, cmd+2, 4);
+					return;
 				}
-				break;
 			case ETHERNET_DEST_PORT_0 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -202,30 +248,55 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 1 dest PORT:  %04d\r\n", SendBuffer_16);
 					sprintf(echo_buffer, "QSFP 1 dest PORT:  %04d\r\n", SendBuffer_16);
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_PORT_0, cmd+2, 2);
+					return;
 				}
-				break;
+			case ETHERNET_DEST_MAC_0 :
+				if(ConfigureDone)
+				{
+					printf("Ethernet settings have been configured.");
+					sprintf(echo_buffer, "Ethernet settings have been configured.");
+					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
+				}
+				else
+				{
+					SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800B * 4, SendBuffer_16);
+					SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, SendBuffer_32);
+					printf("QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+					sprintf(echo_buffer, "QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_MAC_0, cmd+2, 6);
+					return;
+				}
 			case ETHERNET_GATEWAY_IP_0 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
 					SendBuffer_32  = (*(cmd+2) << 24) | (*(cmd+3) << 16) | (*(cmd+4) << 8) | *(cmd+5);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, SendBuffer_32);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800C * 4, SendBuffer_32);
 					printf("QSFP 1 gateway IP: %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 1 gateway IP: %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_GATEWAY_IP_0, cmd+2, 4);
+					return;
 				}
-				break;
+			// 组1 (ch2)
 			case ETHERNET_LOCAL_IP_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -234,14 +305,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 2 local IP:   %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 2 local IP:   %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_IP_1, cmd+2, 4);
+					return;
 				}
-				break;
 			case ETHERNET_LOCAL_PORT_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -250,14 +323,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 2 local PORT: %04d\r\n", SendBuffer_16);
 					sprintf(echo_buffer, "QSFP 2 local PORT: %04d\r\n", SendBuffer_16);
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_PORT_1, cmd+2, 2);
+					return;
 				}
-				break;
 			case ETHERNET_LOCAL_MAC_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -268,14 +343,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 2 local MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
 					sprintf(echo_buffer, "QSFP 2 local MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_LOCAL_MAC_1, cmd+2, 6);
+					return;
 				}
-				break;
 			case ETHERNET_DEST_IP_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -284,14 +361,16 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 2 dest IP:    %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 2 dest IP:    %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_IP_1, cmd+2, 4);
+					return;
 				}
-				break;
 			case ETHERNET_DEST_PORT_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
@@ -300,31 +379,54 @@ void process_command(int client_sock, const char *buffer, int len) {
 					printf("QSFP 2 dest PORT:  %04d\r\n", SendBuffer_16);
 					sprintf(echo_buffer, "QSFP 2 dest PORT:  %04d\r\n", SendBuffer_16);
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_PORT_1, cmd+2, 2);
+					return;
 				}
-				break;
+			case ETHERNET_DEST_MAC_1 :
+				if(ConfigureDone)
+				{
+					printf("Ethernet settings have been configured.");
+					sprintf(echo_buffer, "Ethernet settings have been configured.");
+					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
+				}
+				else
+				{
+					SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801B * 4, SendBuffer_16);
+					SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, SendBuffer_32);
+					printf("QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+					sprintf(echo_buffer, "QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_DEST_MAC_1, cmd+2, 6);
+					return;
+				}
 			case ETHERNET_GATEWAY_IP_1 :
 				if(ConfigureDone)
 				{
 					printf("Ethernet settings have been configured.");
 					sprintf(echo_buffer, "Ethernet settings have been configured.");
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					return;
 				}
 				else
 				{
 					SendBuffer_32  = (*(cmd+2) << 24) | (*(cmd+3) << 16) | (*(cmd+4) << 8) | *(cmd+5);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, SendBuffer_32);
+					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801C * 4, SendBuffer_32);
 					printf("QSFP 2 gateway IP: %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					sprintf(echo_buffer, "QSFP 2 gateway IP: %d.%d.%d.%d\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5));
 					send(client_sock, echo_buffer, strlen(echo_buffer), 0);
+					save_ethernet_config(ETHERNET_GATEWAY_IP_1, cmd+2, 4);
+					return;
 				}
-				break;
 			default :
 				printf("CMD error!\r\n");
 				sprintf(echo_buffer, "CMD error!\r\n");
 				send(client_sock, echo_buffer, strlen(echo_buffer), 0);
-				break;
-        }
-    } else {
+				return;
+		}
+	}else {
         snprintf(send_buffer, BUFFER_SIZE, "\r\nInvalid command format\r\n");
         printf("%s", send_buffer);
         if (send(client_sock, send_buffer, strlen(send_buffer), 0) < 0) {
@@ -340,8 +442,8 @@ void process_command(int client_sock, const char *buffer, int len) {
 uint8_t RecvBuffer[RECV_BUFFER_SIZE];
 
 void uart_0_process(void) {
-    if (RecvBuffer[0] == CMD_FLAG) {
-        switch (RecvBuffer[1]){
+   if(RecvBuffer[0] == CMD_FLAG) {
+		switch (RecvBuffer[1]){
 		    case ETHERNET_SET_DONE :
 				set = 1;
 				printf("Ethernet is being Configured......\r\n");
@@ -422,5 +524,5 @@ void uart_0_process(void) {
 				printf("CMD error!\n");
 				break;
 		}
-    }
+	}
 }

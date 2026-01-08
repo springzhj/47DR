@@ -7,7 +7,7 @@ LDFLAGS = -lm -lpthread
 # 标准Linux构建配置
 
 # 源文件列表 - 包含rflib源文件
-SRCS = main.c hw_access.c init_47DR_PLL.c network.c uart.c sysmon.c control.c \
+SRCS = main.c hw_access.c init_47DR_PLL.c network.c uart.c sysmon.c control.c config.c \
        rflib/xrfdc.c rflib/xrfdc_g.c rflib/xrfdc_mts.c rflib/xrfdc_sinit.c rflib/mmap_io.c rflib/xrfdc_mixer.c
 
 # Object files

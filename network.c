@@ -88,10 +88,15 @@ int start_tcp_server(void) {
     // 设置套接字选项，允许地址重用
     int opt = 1;
     if (setsockopt(server_socket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
-        perror("setsockopt failed");
+        perror("setsockopt SO_REUSEADDR failed");
         close(server_socket);
         server_socket = -1;
         return -1;
+    }
+    // 添加SO_REUSEPORT选项，允许多个套接字绑定到同一地址和端口
+    if (setsockopt(server_socket, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt)) == -1) {
+        perror("setsockopt SO_REUSEPORT failed (may not be supported on this system)");
+        // 继续执行，SO_REUSEPORT不是所有系统都支持
     }
     
     // 设置为非阻塞模式
@@ -337,6 +342,10 @@ void network_close(void) {
     // 关闭所有客户端连接
     for (int i = 0; i < MAX_CONNECTIONS; i++) {
         if (client_sockets[i] != -1) {
+            // 从epoll中移除客户端套接字
+            if (epoll_fd != -1) {
+                epoll_ctl(epoll_fd, EPOLL_CTL_DEL, client_sockets[i], NULL);
+            }
             close(client_sockets[i]);
             client_sockets[i] = -1;
         }
@@ -345,6 +354,10 @@ void network_close(void) {
     
     // 关闭服务器套接字
     if (server_socket != -1) {
+        // 从epoll中移除服务器套接字
+        if (epoll_fd != -1) {
+            epoll_ctl(epoll_fd, EPOLL_CTL_DEL, server_socket, NULL);
+        }
         close(server_socket);
         server_socket = -1;
         printf("TCP server closed\n");
@@ -355,6 +368,9 @@ void network_close(void) {
         close(epoll_fd);
         epoll_fd = -1;
     }
+    
+    // 添加一个小延迟，让操作系统有时间清理资源
+    usleep(100000); // 100ms
     
     printf("Network module closed\n");
 }

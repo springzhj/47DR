@@ -17,6 +17,9 @@
 #include "network.h"
 #include <sys/time.h>
 
+// 外部变量声明
+extern volatile int running;
+
 static XRFdc RFdcInst;
 // 添加必要的类型定义
 typedef unsigned char u8;
@@ -241,16 +244,16 @@ int init_rfdc(void) {
     XRFdc* RFdcInstPtr = &RFdcInst;
     int tile, block;
     
-    printf("[INIT_PLL] Initializing RFDC controller...\n");
+    printf("Initializing RFDC controller...\n");
     
     u32 ret;
     ret = mmap_open(XPAR_XRFDC_0_BASEADDR, XPAR_XRFDC_0_HIGHADDR);
     if (ret < 0)
     {
-        printf("[INIT_PLL] RFDC MEM can't be opened!\n");
+        printf("RFDC MEM can't be opened!\n");
         return -1;
     }else{
-        printf("[INIT_PLL] RFDC MEM opened successfully\n");
+        printf("RFDC MEM opened successfully\n");
     }
     
     RFdcConfigPtr = XRFdc_LookupConfig(XPAR_XRFDC_0_DEVICE_ID);
@@ -290,24 +293,7 @@ int init_rfdc(void) {
     XRFdc_Mixer_Settings Get_DAC_Mixer_Settings, Get_ADC_Mixer_Settings;
     
     for(tile = 0; tile < 4; tile++)
-    {
-        u32 DAC_Enable;
-        
-        if (tile == 0) {
-            DAC_Enable = XPAR_XRFDC_0_DAC0_Enable;
-        } else if (tile == 1) {
-            DAC_Enable = XPAR_XRFDC_0_DAC1_Enable;
-        } else if (tile == 2) {
-            DAC_Enable = XPAR_XRFDC_0_DAC2_Enable;
-        } else {
-            DAC_Enable = XPAR_XRFDC_0_DAC3_Enable;
-        }
-        
-        if (!DAC_Enable) {
-            printf("DAC Tile %d is disabled, skipping\n", tile);
-            continue;
-        }
-        
+    {   
         XRFdc_Reset(RFdcInstPtr, XRFDC_DAC_TILE, tile);
         Status = XRFdc_DynamicPLLConfig(RFdcInstPtr, XRFDC_DAC_TILE, tile, XRFDC_INTERNAL_PLL_CLK, 600, 4800);
         if(Status)
@@ -1202,11 +1188,12 @@ int init_47DR_PLL(void)
 {
     char send_buffer[256];
     int cnt = 0;
-    printf("[INIT_PLL] Start initializing 47DR PLL...\n");
+    printf("Start initializing 47DR PLL...\n");
     uint16_t SendBuffer_16;
     uint32_t SendBuffer_32;
     uint32_t EXT_FLAG;
     // 设置QSFP本地IP (192.168.10.100)
+    hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);//ARP ON
     SendBuffer_32=0xC0A80A64;
     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8005*4, SendBuffer_32);
     sprintf(send_buffer, "QSFP 1 local IP:   192.168.10.100\n");
@@ -1230,7 +1217,7 @@ int init_47DR_PLL(void)
     network_send(0, send_buffer, strlen(send_buffer));
     
     // 设置目标IP (192.168.10.10)
-	SendBuffer_32  = 0xC0A800a;
+	SendBuffer_32  = 0xC0A86464;
 	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8009 * 4, SendBuffer_32);
 	sprintf(send_buffer, "QSFP 1 dest IP:    192.168.10.10\n\r");
     printf("%s",send_buffer);
@@ -1252,7 +1239,7 @@ int init_47DR_PLL(void)
 
 
 	printf("\n");
-	SendBuffer_32 = 0xC0A80a0a;
+	SendBuffer_32 = 0xC0A86464;
 	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8015 * 4, SendBuffer_32);
 	sprintf(send_buffer, "QSFP 2 local IP:   192.168.10.10\n\r");
     printf("%s", send_buffer);
@@ -1285,8 +1272,8 @@ int init_47DR_PLL(void)
     printf("%s", send_buffer);
 	network_send(0, send_buffer, strlen(send_buffer));
 
-	SendBuffer_32  = 0xC0A80a01;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, SendBuffer_32);
+	SendBuffer_32  = 0xC0A80A01;
+	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801C * 4, SendBuffer_32);
 	sprintf(send_buffer, "QSFP 2 gateway IP: 192.168.10.1\n\n\r");
     printf("%s", send_buffer);
 	network_send(0, send_buffer, strlen(send_buffer));
@@ -1425,7 +1412,7 @@ void state_loop(char *buffer, size_t buffer_size) {
     network_send(0, send_buffer, strlen(send_buffer));
     int cnt = 0;
     // 处理配置完成状态
-	while(set != 1)
+	while(set != 1 && running)
 	{
 		cnt++;
 		if(cnt == 4000)
@@ -1437,6 +1424,10 @@ void state_loop(char *buffer, size_t buffer_size) {
 		usleep(1000);
     	ConfigureDone = 0;
 		set_done_flag = 1;
+	}
+	// 如果是因为running=false而退出循环，直接返回
+	if (!running) {
+		return;
 	}
 	if(set_done_flag)
 	{
