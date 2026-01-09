@@ -53,6 +53,7 @@ void print_app_header(void) {
     printf("This application implements the 47DR\n");
     printf("functionality on Linux using standard\n");
     printf("APIs and hardware access.\n");
+    printf("Version: 1 7DR_1G_8BIT_4CH_EXPPS_1_1\n");
     printf("========================================\n\n");
 }
 

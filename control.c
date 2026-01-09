@@ -147,20 +147,20 @@ void process_command(int client_idx, const char *buffer, int len) {
 				sprintf(echo_buffer, "\r\nData has stopped sending!\r\n");
 				network_send(client_idx, echo_buffer, strlen(echo_buffer));
 				return;
-			case ARP_MAC_ON :
-				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);
-				printf("\r\nARP MAC is being used!");
-				sprintf(echo_buffer, "\r\nARP MAC is being used!\r\n");
-				network_send(client_idx, echo_buffer, strlen(echo_buffer));
-				save_arp_mac_config(ARP_MAC_ON);
-				return;
-			case ARP_MAC_OFF :
-				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 1);
-				printf("\r\nARP MAC is not being used!");
-				sprintf(echo_buffer, "\r\nARP MAC is not being used!\r\n");
-				network_send(client_idx, echo_buffer, strlen(echo_buffer));
-				save_arp_mac_config(ARP_MAC_OFF);
-				return;
+			// case ARP_MAC_ON :
+			// 	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);
+			// 	printf("\r\nARP MAC is being used!");
+			// 	sprintf(echo_buffer, "\r\nARP MAC is being used!\r\n");
+			// 	network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 	save_arp_mac_config(ARP_MAC_ON);
+			// 	return;
+			// case ARP_MAC_OFF :
+			// 	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 1);
+			// 	printf("\r\nARP MAC is not being used!");
+			// 	sprintf(echo_buffer, "\r\nARP MAC is not being used!\r\n");
+			// 	network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 	save_arp_mac_config(ARP_MAC_OFF);
+			// 	return;
 			case CONTROL_BIT :
 				hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0xF002 * 4, *(cmd+2));
 				printf("\r\nData has been scaled down by a factor of %d!", (0x0002 << *(cmd+2)));
@@ -261,26 +261,26 @@ void process_command(int client_idx, const char *buffer, int len) {
 					save_ethernet_config(ETHERNET_DEST_PORT_0, cmd+2, 2);
 					return;
 				}
-			case ETHERNET_DEST_MAC_0 :
-				if(ConfigureDone)
-				{
-					printf("Ethernet settings have been configured.");
-					sprintf(echo_buffer, "Ethernet settings have been configured.");
-					network_send(client_idx, echo_buffer, strlen(echo_buffer));
-					return;
-				}
-				else
-				{
-					SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800B * 4, SendBuffer_16);
-					SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, SendBuffer_32);
-					printf("QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
-					sprintf(echo_buffer, "QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
-					network_send(client_idx, echo_buffer, strlen(echo_buffer));
-					save_ethernet_config(ETHERNET_DEST_MAC_0, cmd+2, 6);
-					return;
-				}
+			// case ETHERNET_DEST_MAC_0 :
+			// 	if(ConfigureDone)
+			// 	{
+			// 		printf("Ethernet settings have been configured.");
+			// 		sprintf(echo_buffer, "Ethernet settings have been configured.");
+			// 		network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 		return;
+			// 	}
+			// 	else
+			// 	{
+			// 		SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
+			// 		hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800B * 4, SendBuffer_16);
+			// 		SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
+			// 		hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, SendBuffer_32);
+			// 		printf("QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+			// 		sprintf(echo_buffer, "QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+			// 		network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 		save_ethernet_config(ETHERNET_DEST_MAC_0, cmd+2, 6);
+			// 		return;
+			// 	}
 			case ETHERNET_GATEWAY_IP_0 :
 				if(ConfigureDone)
 				{
@@ -392,26 +392,26 @@ void process_command(int client_idx, const char *buffer, int len) {
 					save_ethernet_config(ETHERNET_DEST_PORT_1, cmd+2, 2);
 					return;
 				}
-			case ETHERNET_DEST_MAC_1 :
-				if(ConfigureDone)
-				{
-					printf("Ethernet settings have been configured.");
-					sprintf(echo_buffer, "Ethernet settings have been configured.");
-					network_send(client_idx, echo_buffer, strlen(echo_buffer));
-					return;
-				}
-				else
-				{
-					SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801B * 4, SendBuffer_16);
-					SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
-					hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, SendBuffer_32);
-					printf("QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
-					sprintf(echo_buffer, "QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
-					network_send(client_idx, echo_buffer, strlen(echo_buffer));
-					save_ethernet_config(ETHERNET_DEST_MAC_1, cmd+2, 6);
-					return;
-				}
+			// case ETHERNET_DEST_MAC_1 :
+			// 	if(ConfigureDone)
+			// 	{
+			// 		printf("Ethernet settings have been configured.");
+			// 		sprintf(echo_buffer, "Ethernet settings have been configured.");
+			// 		network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 		return;
+			// 	}
+			// 	else
+			// 	{
+			// 		SendBuffer_16  = (*(cmd+2) << 8) | *(cmd+3);
+			// 		hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801B * 4, SendBuffer_16);
+			// 		SendBuffer_32  = (*(cmd+4) << 24) | (*(cmd+5) << 16) | (*(cmd+6) << 8) | *(cmd+7);
+			// 		hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, SendBuffer_32);
+			// 		printf("QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+			// 		sprintf(echo_buffer, "QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", *(cmd+2), *(cmd+3), *(cmd+4), *(cmd+5), *(cmd+6), *(cmd+7));
+			// 		network_send(client_idx, echo_buffer, strlen(echo_buffer));
+			// 		save_ethernet_config(ETHERNET_DEST_MAC_1, cmd+2, 6);
+			// 		return;
+			// 	}
 			case ETHERNET_GATEWAY_IP_1 :
 				if(ConfigureDone)
 				{

@@ -109,18 +109,18 @@ static void apply_config_entry(ConfigEntry *entry) {
     }
     printf("\n");
     switch (cmd) {
-        case ARP_MAC_OFF:
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 1);
-            printf("\r\nARP MAC is not being used!");
-			sprintf(echo_buffer, "\r\nARP MAC is not being used!\r\n");
-			network_send(0, echo_buffer, strlen(echo_buffer));
-            break;
-        case ARP_MAC_ON:
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);
-            printf("\r\nARP MAC is being used!");
-            sprintf(echo_buffer, "\r\nARP MAC is being used!\r\n");
-            network_send(0, echo_buffer, strlen(echo_buffer));
-            break;
+        // case ARP_MAC_OFF:
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 1);
+        //     printf("\r\nARP MAC is not being used!");
+		// 	sprintf(echo_buffer, "\r\nARP MAC is not being used!\r\n");
+		// 	network_send(0, echo_buffer, strlen(echo_buffer));
+        //     break;
+        // case ARP_MAC_ON:
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);
+        //     printf("\r\nARP MAC is being used!");
+        //     sprintf(echo_buffer, "\r\nARP MAC is being used!\r\n");
+        //     network_send(0, echo_buffer, strlen(echo_buffer));
+        //     break;
         case ETHERNET_LOCAL_IP_0:
             hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8005 * 4,
                        (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]);
@@ -158,15 +158,15 @@ static void apply_config_entry(ConfigEntry *entry) {
             sprintf(echo_buffer, "QSFP 1 dest PORT:  %04d\r\n", Buffer_16);
             network_send(0, echo_buffer, strlen(echo_buffer));
             break;
-        case ETHERNET_DEST_MAC_0:
-            Buffer_16  = data[0] << 8 | data[1];
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800B * 4, Buffer_16);
-            Buffer_32  = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, Buffer_32);
-            printf("QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
-            sprintf(echo_buffer, "QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
-            network_send(0, echo_buffer, strlen(echo_buffer));
-            break;
+        // case ETHERNET_DEST_MAC_0:
+        //     Buffer_16  = data[0] << 8 | data[1];
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800B * 4, Buffer_16);
+        //     Buffer_32  = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, Buffer_32);
+        //     printf("QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
+        //     sprintf(echo_buffer, "QSFP 1 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
+        //     network_send(0, echo_buffer, strlen(echo_buffer));
+        //     break;
         case ETHERNET_GATEWAY_IP_0:
             Buffer_32  = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
             hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800C * 4, Buffer_32);
@@ -211,15 +211,15 @@ static void apply_config_entry(ConfigEntry *entry) {
             sprintf(echo_buffer, "QSFP 2 dest PORT:  %04d\r\n", Buffer_16);
             network_send(0, echo_buffer, strlen(echo_buffer));
             break;
-        case ETHERNET_DEST_MAC_1:
-            Buffer_16  = data[0] << 8 | data[1];
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801B * 4, Buffer_16);
-            Buffer_32  = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
-            hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, Buffer_32);
-            printf("QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
-            sprintf(echo_buffer, "QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
-            network_send(0, echo_buffer, strlen(echo_buffer));
-            break;
+        // case ETHERNET_DEST_MAC_1:
+        //     Buffer_16  = data[0] << 8 | data[1];
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801B * 4, Buffer_16);
+        //     Buffer_32  = (data[2] << 24) | (data[3] << 16) | (data[4] << 8) | data[5];
+        //     hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801A * 4, Buffer_32);
+        //     printf("QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
+        //     sprintf(echo_buffer, "QSFP 2 dest MAC:  %02hX:%02hX:%02hX:%02hX:%02hX:%02hX\r\n", data[0], data[1], data[2], data[3], data[4], data[5]);
+        //     network_send(0, echo_buffer, strlen(echo_buffer));
+        //     break;
         case ETHERNET_GATEWAY_IP_1:
             Buffer_32  = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
             hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801C * 4, Buffer_32);

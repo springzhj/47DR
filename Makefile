@@ -14,7 +14,7 @@ SRCS = main.c hw_access.c init_47DR_PLL.c network.c uart.c sysmon.c control.c co
 OBJS = $(SRCS:.c=.o)
 
 # 目标程序名
-TARGET = 47dr_app
+TARGET = 1_47DR_1G_8BIT_4CH_EXPPS_1_1
 
 .PHONY: all clean
 
