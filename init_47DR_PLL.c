@@ -1192,96 +1192,11 @@ int init_47DR_PLL(void)
     uint16_t SendBuffer_16;
     uint32_t SendBuffer_32;
     uint32_t EXT_FLAG;
-    // 设置QSFP本地IP (192.168.10.100)
-    hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801D * 4, 0);//ARP ON
-    SendBuffer_32=0xC0A80A64;
-    hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8005*4, SendBuffer_32);
-    sprintf(send_buffer, "QSFP 1 local IP:   192.168.10.100\n");
-    printf("%s", send_buffer);
-    network_send(0, send_buffer, strlen(send_buffer));
-    
-    // 设置本地端口 (1001)
-    SendBuffer_16=1001;
-    hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8004*4, SendBuffer_16);
-    sprintf(send_buffer, "QSFP 1 local PORT: 1001\n");
-    printf("%s", send_buffer);
-    network_send(0, send_buffer, strlen(send_buffer));
-    
-    // 设置本地MAC地址 (02:10:11:D0:E0:30)
-    SendBuffer_16  = 0x0210;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8007 * 4, SendBuffer_16);
-	SendBuffer_32  = 0x11D0E030;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8006 * 4, SendBuffer_32);
-    sprintf(send_buffer, "QSFP 1 local MAC:  02:10:11:D0:E0:30\n");
-    printf("%s", send_buffer);
-    network_send(0, send_buffer, strlen(send_buffer));
-    
-    // 设置目标IP (192.168.10.10)
-	SendBuffer_32  = 0xC0A86464;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8009 * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 1 dest IP:    192.168.10.10\n\r");
-    printf("%s",send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-    
-    SendBuffer_16  = 8001;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8008 * 4, SendBuffer_16);
-	sprintf(send_buffer, "QSFP 1 dest PORT:  8001\n\r");
-    printf("%s",send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));    
-
-
-
-	SendBuffer_32  = 0xC0A86401;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x800A * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 1 gateway IP: 192.168.10.1\n\r");
-    printf("%s",send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-
-	printf("\n");
-	SendBuffer_32 = 0xC0A86464;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8015 * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 2 local IP:   192.168.10.10\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-	SendBuffer_16  = 8001;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8014 * 4, SendBuffer_16);
-	sprintf(send_buffer, "QSFP 2 local PORT: 8001\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-	SendBuffer_16  = 0x0210;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8017 * 4, SendBuffer_16);
-	SendBuffer_32  = 0x11D0E031;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8016 * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 2 local MAC:  02:10:11:D0:E0:31\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-	SendBuffer_32  = 0xC0A80a64;
-	//SendBuffer_32  = 0xC0A86564;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8019 * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 2 dest IP:    192.168.10.100\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-	SendBuffer_16  = 1001;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x8018 * 4, SendBuffer_16);
-	sprintf(send_buffer, "QSFP 2 dest PORT:  1001\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
-
-	SendBuffer_32  = 0xC0A80A01;
-	hw_write32(XPAR_AXI_LITE2USER_ZMM_0_BASEADDR + 0x801C * 4, SendBuffer_32);
-	sprintf(send_buffer, "QSFP 2 gateway IP: 192.168.10.1\n\n\r");
-    printf("%s", send_buffer);
-	network_send(0, send_buffer, strlen(send_buffer));
     
     // 等待以太网配置完成
 	sprintf(send_buffer, "Please Configure Ethernet......\r\n");
 	ConfigureDone = 0;
-    while(set != 1) {
+    while(set != 1 && running) {
         cnt++;
         if(cnt == 4000) {
             printf("%s", send_buffer);
@@ -1289,6 +1204,12 @@ int init_47DR_PLL(void)
             network_send(0, send_buffer, strlen(send_buffer));
             cnt = 0;
         }
+        if (!running)
+        {
+            return ;
+            /* code */
+        }
+        
         // 处理网络事件以避免阻塞
         handle_network_connections(0);
         usleep(1000); // 休眠1毫秒

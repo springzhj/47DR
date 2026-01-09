@@ -5,7 +5,7 @@
 
 //软重启和重新加载的命令
 #define REBOOT					 0xF0
-#define RELOAD					 0xF1
+#define SHOW_CONFIG				 0xF1
 
 // 命令宏定义
 #define CMD_FLAG				 0xA5

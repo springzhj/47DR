@@ -18,6 +18,7 @@
 #include "init_47DR_PLL.h"
 #include "sysmon.h"
 #include "uart.h"
+#include "config.h"
 #include "control.h"
 
 
@@ -96,6 +97,9 @@ int main() {
     }
     printf("TCP server started on port 7\n");
     printf("Press Ctrl+C to stop the server\n");
+
+    // 检查并加载配置文件，不存在则创建默认配置
+    load_and_apply_config();
 
     init_47DR_PLL();
 

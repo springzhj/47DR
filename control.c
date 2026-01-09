@@ -57,22 +57,24 @@ void process_command(int client_idx, const char *buffer, int len) {
 				// 重新初始化网络服务
 				network_init();
 				start_tcp_server();
+				int temp=set;
+				set=1;
+				load_and_apply_config();
+				init_47DR_PLL();
+				set=temp;
 				printf("Network service restarted after FPGA reload\r\n");
 				return;
-		    case RELOAD :
-		printf("Reloading saved configuration...\r\n");
-		sprintf(echo_buffer, "Reloading saved configuration...\r\n");
-		network_send(client_idx, echo_buffer, strlen(echo_buffer));
-		load_and_apply_config();
-		// 重启网络服务以确保网络连接正常
-		network_close();
-		network_init();
-		if (start_tcp_server() < 0) {
-			printf("Failed to restart TCP server\r\n");
-		} else {
-			printf("Network service restarted after config reload\r\n");
-		}
-		return;
+		    case SHOW_CONFIG :
+				print_current_config(client_idx);
+				// 重启网络服务以确保网络连接正常
+				// network_close();
+				// network_init();
+				// if (start_tcp_server() < 0) {
+				// 	printf("Failed to restart TCP server\r\n");
+				// } else {
+				// 	printf("Network service restarted after config reload\r\n");
+				// }
+				return;
 		    case COUNT_MAX :
 		    	uint16_t count = (*(cmd+2) << 8) | *(cmd+3);
 		    	if(count % 8 != 0)
